@@ -61,7 +61,7 @@ const WithdrawalSection = () => {
             .number()
             .positive("El monto debe ser mayor que cero.")
             .min(settings.minWithdrawal, `El retiro mínimo es de ${new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 }).format(settings.minWithdrawal)}.`),
-        method: z.enum(['Nequi', 'Billetera USDT'], {
+        method: z.enum(['Nequi', 'USDT (BEP20)', 'USDT (TRC20)'], {
             required_error: "Debes seleccionar un método de retiro."
         }),
     });
@@ -87,9 +87,17 @@ const WithdrawalSection = () => {
     const hasReachedDailyLimit = withdrawalsToday >= settings.dailyLimit;
 
     const isNequiConfigured = !!user?.withdrawalInfo?.nequiAccount && !!user?.withdrawalInfo?.fullName && !!user?.withdrawalInfo?.idNumber;
-    const isUsdtConfigured = !!user?.withdrawalInfo?.usdtAddress;
+    const isUsdtBep20Configured = !!user?.withdrawalInfo?.usdtAddressBep20;
+    const isUsdtTrc20Configured = !!user?.withdrawalInfo?.usdtAddressTrc20;
 
-    const isSelectedMethodConfigured = withdrawalMethod === 'Nequi' ? isNequiConfigured : isUsdtConfigured;
+    let isSelectedMethodConfigured = false;
+    if (withdrawalMethod === 'Nequi') {
+        isSelectedMethodConfigured = isNequiConfigured;
+    } else if (withdrawalMethod === 'USDT (BEP20)') {
+        isSelectedMethodConfigured = isUsdtBep20Configured;
+    } else if (withdrawalMethod === 'USDT (TRC20)') {
+        isSelectedMethodConfigured = isUsdtTrc20Configured;
+    }
 
 
     useEffect(() => {
@@ -161,13 +169,8 @@ const WithdrawalSection = () => {
             return;
         }
 
-        if (values.method === 'Nequi' && !isNequiConfigured) {
-             toast({ variant: "destructive", title: "Faltan datos de Nequi", description: "Completa tu información de Nequi para poder retirar." });
-            return;
-        }
-        
-         if (values.method === 'Billetera USDT' && !isUsdtConfigured) {
-             toast({ variant: "destructive", title: "Falta dirección USDT", description: "Añade tu dirección de billetera USDT para poder retirar." });
+        if (!isSelectedMethodConfigured) {
+             toast({ variant: "destructive", title: "Método no configurado", description: "Completa tu información para este método de retiro para poder continuar." });
             return;
         }
 
@@ -186,7 +189,8 @@ const WithdrawalSection = () => {
             nequiAccount: user.withdrawalInfo.nequiAccount ?? null,
             fullName: user.withdrawalInfo.fullName ?? null,
             idNumber: user.withdrawalInfo.idNumber ?? null,
-            usdtAddress: user.withdrawalInfo.usdtAddress ?? null,
+            usdtAddressBep20: user.withdrawalInfo.usdtAddressBep20 ?? null,
+            usdtAddressTrc20: user.withdrawalInfo.usdtAddressTrc20 ?? null,
         };
 
         const newRequest: Omit<WithdrawalRequest, 'id' | 'requestedAt'> = {
@@ -251,7 +255,7 @@ const WithdrawalSection = () => {
                 <CardDescription>Solicita un retiro de tu saldo. Se aplicará una comisión del {settings.withdrawalFeePercentage}% sobre el monto retirado.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
-                 {(!user?.withdrawalInfo || (!isNequiConfigured && !isUsdtConfigured)) ? (
+                 {(!user?.withdrawalInfo || (!isNequiConfigured && !isUsdtBep20Configured && !isUsdtTrc20Configured)) ? (
                     <Alert variant="destructive">
                         <AlertCircle className="h-4 w-4" />
                         <AlertTitle>Falta Información de Retiro</AlertTitle>
@@ -282,10 +286,16 @@ const WithdrawalSection = () => {
                                     <p className="font-mono">{user.withdrawalInfo.nequiAccount} - {user.withdrawalInfo.fullName}</p>
                                 </div>
                            )}
-                           {isUsdtConfigured && (
+                           {isUsdtBep20Configured && (
                                 <div>
                                     <p className="font-semibold text-primary">Billetera USDT (BEP20)</p>
-                                    <p className="font-mono break-all">{user.withdrawalInfo.usdtAddress}</p>
+                                    <p className="font-mono break-all">{user.withdrawalInfo.usdtAddressBep20}</p>
+                                </div>
+                           )}
+                           {isUsdtTrc20Configured && (
+                                <div>
+                                    <p className="font-semibold text-primary">Billetera USDT (TRC20)</p>
+                                    <p className="font-mono break-all">{user.withdrawalInfo.usdtAddressTrc20}</p>
                                 </div>
                            )}
                         </CardContent>
@@ -336,7 +346,7 @@ const WithdrawalSection = () => {
                                 <FormItem className="space-y-3">
                                 <FormLabel>Método de Retiro</FormLabel>
                                 <FormControl>
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                                         <Button 
                                             type="button"
                                             variant={field.value === 'Nequi' ? 'default' : 'outline'}
@@ -348,12 +358,21 @@ const WithdrawalSection = () => {
                                         </Button>
                                         <Button
                                             type="button"
-                                            variant={field.value === 'Billetera USDT' ? 'default' : 'outline'}
+                                            variant={field.value === 'USDT (BEP20)' ? 'default' : 'outline'}
                                             className="h-16 text-md flex-col gap-1"
-                                            onClick={() => field.onChange('Billetera USDT')}
-                                            disabled={!isUsdtConfigured}
+                                            onClick={() => field.onChange('USDT (BEP20)')}
+                                            disabled={!isUsdtBep20Configured}
                                         >
-                                            Billetera USDT
+                                            USDT (BEP20)
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            variant={field.value === 'USDT (TRC20)' ? 'default' : 'outline'}
+                                            className="h-16 text-md flex-col gap-1"
+                                            onClick={() => field.onChange('USDT (TRC20)')}
+                                            disabled={!isUsdtTrc20Configured}
+                                        >
+                                            USDT (TRC20)
                                         </Button>
                                     </div>
                                 </FormControl>
@@ -401,7 +420,7 @@ const WithdrawalSection = () => {
                                     {new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 }).format(amountToReceive)}
                                 </span>
                             </div>
-                            {withdrawalMethod === 'Billetera USDT' && (
+                            {withdrawalMethod.startsWith('USDT') && (
                                  <div className="flex justify-between font-bold text-base">
                                     <span>Total a recibir (USDT):</span>
                                     <span className="text-primary">
@@ -439,17 +458,27 @@ const WithdrawalSection = () => {
                             </TableHeader>
                             <TableBody>
                                 {withdrawals.length > 0 ? (
-                                    withdrawals.map(w => (
-                                        <TableRow key={w.id}>
-                                            <TableCell>{new Date(w.requestedAt).toLocaleDateString('es-CO')}</TableCell>
-                                            <TableCell>{new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 }).format(w.amount)}</TableCell>
-                                            <TableCell><Badge variant="outline">{w.method}</Badge></TableCell>
-                                            <TableCell className="font-mono text-xs">{w.method === 'Nequi' ? w.accountInfo.nequiAccount : w.accountInfo.usdtAddress}</TableCell>
-                                            <TableCell className="text-right">
-                                                <Badge variant={getStatusVariant(w.status)}>{w.status}</Badge>
-                                            </TableCell>
-                                        </TableRow>
-                                    ))
+                                    withdrawals.map(w => {
+                                        let accountIdentifier = '';
+                                        if (w.method === 'Nequi') {
+                                            accountIdentifier = w.accountInfo.nequiAccount || '';
+                                        } else if (w.method === 'USDT (BEP20)') {
+                                            accountIdentifier = w.accountInfo.usdtAddressBep20 || '';
+                                        } else if (w.method === 'USDT (TRC20)') {
+                                            accountIdentifier = w.accountInfo.usdtAddressTrc20 || '';
+                                        }
+                                        return (
+                                            <TableRow key={w.id}>
+                                                <TableCell>{new Date(w.requestedAt).toLocaleDateString('es-CO')}</TableCell>
+                                                <TableCell>{new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 }).format(w.amount)}</TableCell>
+                                                <TableCell><Badge variant="outline">{w.method}</Badge></TableCell>
+                                                <TableCell className="font-mono text-xs">{accountIdentifier}</TableCell>
+                                                <TableCell className="text-right">
+                                                    <Badge variant={getStatusVariant(w.status)}>{w.status}</Badge>
+                                                </TableCell>
+                                            </TableRow>
+                                        )
+                                    })
                                 ) : (
                                      <TableRow>
                                         <TableCell colSpan={5} className="text-center text-muted-foreground py-8">
@@ -466,5 +495,3 @@ const WithdrawalSection = () => {
     );
 };
 export default WithdrawalSection;
-
-    
