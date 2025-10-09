@@ -22,7 +22,8 @@ const formSchema = z.object({
   nequiAccount: z.string().optional(),
   fullName: z.string().optional(),
   idNumber: z.string().optional(),
-  usdtAddress: z.string().optional(),
+  usdtAddressBep20: z.string().optional(),
+  usdtAddressTrc20: z.string().optional(),
 }).refine(data => {
     if (data.nequiAccount || data.fullName || data.idNumber) {
         return !!data.nequiAccount && !!data.fullName && !!data.idNumber;
@@ -45,7 +46,8 @@ const WithdrawalAccountForm = () => {
             nequiAccount: "",
             fullName: "",
             idNumber: "",
-            usdtAddress: "",
+            usdtAddressBep20: "",
+            usdtAddressTrc20: "",
         },
     });
 
@@ -55,9 +57,10 @@ const WithdrawalAccountForm = () => {
                 nequiAccount: user.withdrawalInfo.nequiAccount || "",
                 fullName: user.withdrawalInfo.fullName || "",
                 idNumber: user.withdrawalInfo.idNumber || "",
-                usdtAddress: user.withdrawalInfo.usdtAddress || ""
+                usdtAddressBep20: user.withdrawalInfo.usdtAddressBep20 || "",
+                usdtAddressTrc20: user.withdrawalInfo.usdtAddressTrc20 || ""
             });
-            if (user.withdrawalInfo.usdtAddress) {
+            if (user.withdrawalInfo.usdtAddressBep20 || user.withdrawalInfo.usdtAddressTrc20) {
                 setActiveTab("usdt");
             }
         }
@@ -80,7 +83,7 @@ const WithdrawalAccountForm = () => {
             <CardHeader>
                 <CardTitle>Datos para Retiros</CardTitle>
                 <CardDescription>
-                    Ingresa y guarda la información de tu cuenta para poder solicitar retiros. Puedes usar Nequi, una billetera USDT, o ambas.
+                    Ingresa y guarda la información de tu cuenta para poder solicitar retiros. Puedes usar Nequi y/o billeteras USDT.
                 </CardDescription>
             </CardHeader>
             <CardContent>
@@ -89,7 +92,7 @@ const WithdrawalAccountForm = () => {
                         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
                             <TabsList className="grid w-full grid-cols-2">
                                 <TabsTrigger value="nequi">Nequi</TabsTrigger>
-                                <TabsTrigger value="usdt">Billetera USDT</TabsTrigger>
+                                <TabsTrigger value="usdt">Billeteras USDT</TabsTrigger>
                             </TabsList>
                             <TabsContent value="nequi" className="space-y-4 pt-4">
                                  <FormField control={form.control} name="nequiAccount" render={({ field }) => (
@@ -103,8 +106,11 @@ const WithdrawalAccountForm = () => {
                                 )} />
                             </TabsContent>
                              <TabsContent value="usdt" className="space-y-4 pt-4">
-                                <FormField control={form.control} name="usdtAddress" render={({ field }) => (
-                                    <FormItem><FormLabel>Dirección de Billetera USDT (Red BEP20)</FormLabel><FormControl><Input placeholder="T..." {...field} /></FormControl><FormMessage /></FormItem>
+                                <FormField control={form.control} name="usdtAddressBep20" render={({ field }) => (
+                                    <FormItem><FormLabel>Dirección de Billetera USDT (Red BEP20)</FormLabel><FormControl><Input placeholder="0x..." {...field} /></FormControl><FormMessage /></FormItem>
+                                )} />
+                                <FormField control={form.control} name="usdtAddressTrc20" render={({ field }) => (
+                                    <FormItem><FormLabel>Dirección de Billetera USDT (Red TRC20)</FormLabel><FormControl><Input placeholder="T..." {...field} /></FormControl><FormMessage /></FormItem>
                                 )} />
                             </TabsContent>
                         </Tabs>
@@ -120,5 +126,3 @@ const WithdrawalAccountForm = () => {
     );
 };
 export default WithdrawalAccountForm;
-
-    
