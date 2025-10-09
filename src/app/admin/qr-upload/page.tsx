@@ -22,18 +22,15 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 
 const QR_CONFIG_NEQUI_DOC_ID = 'qrCode';
-const QR_CONFIG_USDT_DOC_ID = 'qrCodeUsdt';
+const QR_CONFIG_USDT_BEP20_DOC_ID = 'qrCodeUsdtBep20';
+const QR_CONFIG_USDT_TRC20_DOC_ID = 'qrCodeUsdtTrc20';
 const DEFAULT_QR_URL = "https://placehold.co/300x300.png";
 
-interface QrUpdateInfo {
-    userId: string;
-    phoneNumber: string;
-    timestamp: Date;
-    address?: string;
-}
+type Method = 'Nequi' | 'USDT_BEP20' | 'USDT_TRC20';
+type ConfigKey = 'nequi' | 'usdt_bep20' | 'usdt_trc20';
 
 const QrUploadPage = () => {
-    const [qrConfigs, setQrConfigs] = useState<{ nequi: QrCodeConfig | null, usdt: QrCodeConfig | null }>({ nequi: null, usdt: null });
+    const [qrConfigs, setQrConfigs] = useState<{ nequi: QrCodeConfig | null, usdt_bep20: QrCodeConfig | null, usdt_trc20: QrCodeConfig | null }>({ nequi: null, usdt_bep20: null, usdt_trc20: null });
     const [newQrDataUrl, setNewQrDataUrl] = useState<string | null>(null);
     const [newUsdtAddress, setNewUsdtAddress] = useState('');
     const [history, setHistory] = useState<QrCodeUpdateLog[]>([]);
@@ -42,7 +39,7 @@ const QrUploadPage = () => {
     const { toast } = useToast();
     const router = useRouter();
     const { user: adminUser } = useAuth();
-    const [activeTab, setActiveTab] = useState("nequi");
+    const [activeTab, setActiveTab] = useState<ConfigKey>("nequi");
 
 
     useEffect(() => {
@@ -56,17 +53,20 @@ const QrUploadPage = () => {
             setIsLoading(true);
             try {
                 const nequiDocRef = doc(db, 'config', QR_CONFIG_NEQUI_DOC_ID);
-                const usdtDocRef = doc(db, 'config', QR_CONFIG_USDT_DOC_ID);
+                const usdtBep20DocRef = doc(db, 'config', QR_CONFIG_USDT_BEP20_DOC_ID);
+                const usdtTrc20DocRef = doc(db, 'config', QR_CONFIG_USDT_TRC20_DOC_ID);
                 
-                const [nequiDocSnap, usdtDocSnap] = await Promise.all([
+                const [nequiDocSnap, usdtBep20DocSnap, usdtTrc20DocSnap] = await Promise.all([
                     getDoc(nequiDocRef),
-                    getDoc(usdtDocRef)
+                    getDoc(usdtBep20DocRef),
+                    getDoc(usdtTrc20DocRef),
                 ]);
 
                 const nequiConfig = nequiDocSnap.exists() ? nequiDocSnap.data() as QrCodeConfig : null;
-                const usdtConfig = usdtDocSnap.exists() ? usdtDocSnap.data() as QrCodeConfig : null;
+                const usdtBep20Config = usdtBep20DocSnap.exists() ? usdtBep20DocSnap.data() as QrCodeConfig : null;
+                const usdtTrc20Config = usdtTrc20DocSnap.exists() ? usdtTrc20DocSnap.data() as QrCodeConfig : null;
                 
-                setQrConfigs({ nequi: nequiConfig, usdt: usdtConfig });
+                setQrConfigs({ nequi: nequiConfig, usdt_bep20: usdtBep20Config, usdt_trc20: usdtTrc20Config });
 
             } catch (error) {
                 console.error("Error fetching QR codes:", error);
@@ -120,24 +120,52 @@ const QrUploadPage = () => {
         toast({ title: "Copiado", description: "La dirección ha sido copiada." });
     };
 
-    const handleSave = async (method: 'Nequi' | 'USDT') => {
+    const handleSave = async (method: Method) => {
         if (!newQrDataUrl || !adminUser) return;
         setIsSaving(true);
         const timestamp = Timestamp.now();
+
+        let docId: string;
+        let configKey: ConfigKey;
+        let requiresAddress = false;
+
+        switch (method) {
+            case 'Nequi':
+                docId = QR_CONFIG_NEQUI_DOC_ID;
+                configKey = 'nequi';
+                break;
+            case 'USDT_BEP20':
+                docId = QR_CONFIG_USDT_BEP20_DOC_ID;
+                configKey = 'usdt_bep20';
+                requiresAddress = true;
+                break;
+            case 'USDT_TRC20':
+                docId = QR_CONFIG_USDT_TRC20_DOC_ID;
+                configKey = 'usdt_trc20';
+                requiresAddress = true;
+                break;
+        }
+
+        if (requiresAddress && !newUsdtAddress) {
+            toast({ variant: "destructive", title: "Error", description: `Por favor, ingresa la dirección de la billetera.` });
+            setIsSaving(false);
+            return;
+        }
+
+
         try {
             const updateInfoPayload = {
                 userId: adminUser.id,
                 phoneNumber: adminUser.phoneNumber,
             };
 
-            const docId = method === 'Nequi' ? QR_CONFIG_NEQUI_DOC_ID : QR_CONFIG_USDT_DOC_ID;
-
-            const historyLog = {
+            const historyLog: QrCodeUpdateLog = {
+                id: '', // Firestore will assign an ID
                 url: newQrDataUrl,
                 updatedBy: updateInfoPayload,
-                timestamp: timestamp,
-                method: method,
-                ...(method === 'USDT' && { address: newUsdtAddress })
+                timestamp: timestamp.toDate(),
+                method: method.replace('_', ' '),
+                ...(requiresAddress && { address: newUsdtAddress })
             };
             await addDoc(collection(db, 'qrCodeHistory'), historyLog);
 
@@ -148,51 +176,72 @@ const QrUploadPage = () => {
                     ...updateInfoPayload,
                     timestamp: timestamp
                 },
-                ...(method === 'USDT' && { address: newUsdtAddress })
+                ...(requiresAddress && { address: newUsdtAddress })
             };
             await setDoc(docRef, updateData, { merge: true });
 
             setQrConfigs(prev => ({
                 ...prev,
-                [method.toLowerCase()]: updateData
+                [configKey]: updateData
             }));
 
             setNewQrDataUrl(null);
-            if(method === 'USDT') setNewUsdtAddress('');
+            if(requiresAddress) setNewUsdtAddress('');
 
-            toast({ title: "Imagen Guardada", description: `El código QR para ${method} ha sido guardado.` });
+            toast({ title: "Imagen Guardada", description: `El código QR para ${method.replace('_', ' ')} ha sido guardado.` });
         } catch (error) {
             console.error(`Error saving ${method} QR code:`, error);
-            toast({ variant: "destructive", title: "Error", description: `No se pudo guardar el nuevo código QR para ${method}.` });
+            toast({ variant: "destructive", title: "Error", description: `No se pudo guardar el nuevo código QR para ${method.replace('_', ' ')}.` });
         } finally {
             setIsSaving(false);
         }
     }
     
-    const renderConfigCard = (method: 'nequi' | 'usdt') => {
-        const config = qrConfigs[method];
+    const renderConfigCard = (methodKey: ConfigKey) => {
+        const config = qrConfigs[methodKey];
         const lastUpdateInfo = config?.updatedBy ? {
             ...config.updatedBy,
             timestamp: config.updatedBy.timestamp.toDate(),
             address: config.address,
         } : null;
         
+        let title: string;
+        let method: Method;
+        let isUsdt = false;
+
+        switch (methodKey) {
+            case 'nequi':
+                title = 'Nequi';
+                method = 'Nequi';
+                break;
+            case 'usdt_bep20':
+                title = 'USDT (BEP20)';
+                method = 'USDT_BEP20';
+                isUsdt = true;
+                break;
+            case 'usdt_trc20':
+                title = 'USDT (TRC20)';
+                method = 'USDT_TRC20';
+                isUsdt = true;
+                break;
+        }
+
         return (
              <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start mt-6">
                 <div className="space-y-8">
                     <Card>
                         <CardHeader>
-                            <CardTitle>Cambiar QR de {method === 'nequi' ? 'Nequi' : 'USDT'}</CardTitle>
+                            <CardTitle>Cambiar QR de {title}</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-6">
                             <div className="space-y-2">
-                                <Label htmlFor={`qr-upload-${method}`}>Subir nueva imagen QR</Label>
-                                <Input id={`qr-upload-${method}`} type="file" accept="image/*" onChange={handleFileChange} disabled={isSaving} />
+                                <Label htmlFor={`qr-upload-${methodKey}`}>Subir nueva imagen QR</Label>
+                                <Input id={`qr-upload-${methodKey}`} type="file" accept="image/*" onChange={handleFileChange} disabled={isSaving} />
                             </div>
-                            {method === 'usdt' && (
+                            {isUsdt && (
                                 <div className="space-y-2">
-                                    <Label htmlFor="usdt-address">Dirección de Billetera USDT</Label>
-                                    <Input id="usdt-address" value={newUsdtAddress} onChange={e => setNewUsdtAddress(e.target.value)} placeholder="T..." disabled={isSaving}/>
+                                    <Label htmlFor={`usdt-address-${methodKey}`}>Dirección de Billetera {title}</Label>
+                                    <Input id={`usdt-address-${methodKey}`} value={newUsdtAddress} onChange={e => setNewUsdtAddress(e.target.value)} placeholder="T..." disabled={isSaving}/>
                                 </div>
                             )}
                             
@@ -210,8 +259,8 @@ const QrUploadPage = () => {
                                             className="rounded-lg"
                                             data-ai-hint="qr code"
                                         />
-                                        <Button onClick={() => handleSave(method === 'nequi' ? 'Nequi' : 'USDT')} disabled={isSaving || !adminUser}>
-                                            {isSaving ? "Guardando..." : `Guardar QR de ${method === 'nequi' ? 'Nequi' : 'USDT'}`}
+                                        <Button onClick={() => handleSave(method)} disabled={isSaving || !adminUser}>
+                                            {isSaving ? "Guardando..." : `Guardar QR de ${title}`}
                                         </Button>
                                     </CardContent>
                                 </Card>
@@ -221,7 +270,7 @@ const QrUploadPage = () => {
                 </div>
                  <Card>
                     <CardHeader>
-                        <CardTitle>QR Actual para {method === 'nequi' ? 'Nequi' : 'USDT'}</CardTitle>
+                        <CardTitle>QR Actual para {title}</CardTitle>
                     </CardHeader>
                     <CardContent className="flex flex-col items-center justify-center bg-muted/50 rounded-lg p-4">
                         {isLoading ? (
@@ -240,7 +289,7 @@ const QrUploadPage = () => {
                         {lastUpdateInfo && (
                              <div className="mt-4 text-sm text-muted-foreground border-t w-full pt-4 space-y-2">
                                  <h5 className="font-semibold text-center text-foreground">Última Actualización</h5>
-                                 {method === 'usdt' && lastUpdateInfo.address && (
+                                 {isUsdt && lastUpdateInfo.address && (
                                      <div className="flex items-center gap-2 font-mono text-xs break-all">
                                          <span>{lastUpdateInfo.address}</span>
                                           <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleCopy(lastUpdateInfo.address)}><Copy className="h-3 w-3" /></Button>
@@ -275,16 +324,20 @@ const QrUploadPage = () => {
                 
                 <RechargeAmountsForm />
 
-                <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-                    <TabsList className="grid w-full grid-cols-2">
+                <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as ConfigKey)} className="w-full">
+                    <TabsList className="grid w-full grid-cols-3">
                         <TabsTrigger value="nequi">Nequi</TabsTrigger>
-                        <TabsTrigger value="usdt">USDT</TabsTrigger>
+                        <TabsTrigger value="usdt_bep20">USDT (BEP20)</TabsTrigger>
+                        <TabsTrigger value="usdt_trc20">USDT (TRC20)</TabsTrigger>
                     </TabsList>
                     <TabsContent value="nequi">
                         {renderConfigCard('nequi')}
                     </TabsContent>
-                    <TabsContent value="usdt">
-                        {renderConfigCard('usdt')}
+                    <TabsContent value="usdt_bep20">
+                        {renderConfigCard('usdt_bep20')}
+                    </TabsContent>
+                     <TabsContent value="usdt_trc20">
+                        {renderConfigCard('usdt_trc20')}
                     </TabsContent>
                 </Tabs>
 
