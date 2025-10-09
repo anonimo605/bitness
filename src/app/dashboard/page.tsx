@@ -276,7 +276,7 @@ export default function DashboardPage() {
                  <>
                     <h3 className="text-xl font-semibold">Monto a Enviar: {finalUsdtAmount.toLocaleString('en-US', { style: 'currency', currency: 'USD' })}</h3>
                     <p className="text-muted-foreground -mt-4">(Recibirás en saldo: ${rechargeAmount?.toLocaleString('es-CO')})</p>
-                    <p className="text-muted-foreground">1. Envía el monto exacto en USDT a la siguiente billetera (Red TRC20).</p>
+                    <p className="text-muted-foreground">1. Envía el monto exacto en USDT a la siguiente billetera (Red BEP20).</p>
                     <div className="font-mono text-xs p-2 bg-muted rounded-md break-all flex items-center justify-center gap-2">
                         {config.address}
                         <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleCopy(config.address)}>
@@ -597,6 +597,8 @@ export default function DashboardPage() {
     </main>
   );
 }
+
+    
 
     
 
