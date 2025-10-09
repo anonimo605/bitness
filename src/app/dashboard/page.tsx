@@ -67,8 +67,8 @@ interface Announcement {
 }
 
 type ActiveView = 'exchange' | 'buy' | 'platforms' | 'profile' | 'referrals' | 'withdraw' | 'gift-code';
-type RechargeStep = 'method_selection' | 'amount_selection' | 'payment' | 'pending';
-type RechargeMethod = 'Nequi' | 'USDT';
+type RechargeStep = 'method_selection' | 'usdt_network_selection' | 'amount_selection' | 'payment' | 'pending';
+type RechargeMethod = 'Nequi' | 'USDT_BEP20' | 'USDT_TRC20';
 
 const DEFAULT_SUGGESTED_AMOUNTS = [20000, 48000, 100000, 150000, 350000, 500000];
 // This is a fixed rate. For a production app, you would fetch this from an API.
@@ -87,7 +87,7 @@ export default function DashboardPage() {
   const [usdtAmount, setUsdtAmount] = useState(''); // Amount in USDT entered by user
   const [customAmount, setCustomAmount] = useState('');
   const [paymentReference, setPaymentReference] = useState('');
-  const [qrConfigs, setQrConfigs] = useState<{ nequi: QrCodeConfig | null, usdt: QrCodeConfig | null }>({ nequi: null, usdt: null });
+  const [qrConfigs, setQrConfigs] = useState<{ nequi: QrCodeConfig | null, usdt_bep20: QrCodeConfig | null, usdt_trc20: QrCodeConfig | null }>({ nequi: null, usdt_bep20: null, usdt_trc20: null });
   const [lastConfirmedReference, setLastConfirmedReference] = useState('');
   const [suggestedAmounts, setSuggestedAmounts] = useState<number[]>(DEFAULT_SUGGESTED_AMOUNTS);
 
@@ -108,12 +108,18 @@ export default function DashboardPage() {
         try {
             // Fetch QR Codes
             const nequiDocRef = doc(db, 'config', 'qrCode');
-            const usdtDocRef = doc(db, 'config', 'qrCodeUsdt');
-            const [nequiDocSnap, usdtDocSnap] = await Promise.all([getDoc(nequiDocRef), getDoc(usdtDocRef)]);
+            const usdtBep20DocRef = doc(db, 'config', 'qrCodeUsdtBep20');
+            const usdtTrc20DocRef = doc(db, 'config', 'qrCodeUsdtTrc20');
+            const [nequiDocSnap, usdtBep20DocSnap, usdtTrc20DocSnap] = await Promise.all([
+                getDoc(nequiDocRef), 
+                getDoc(usdtBep20DocRef),
+                getDoc(usdtTrc20DocRef)
+            ]);
             
             setQrConfigs({
                 nequi: nequiDocSnap.exists() ? nequiDocSnap.data() as QrCodeConfig : null,
-                usdt: usdtDocSnap.exists() ? usdtDocSnap.data() as QrCodeConfig : null,
+                usdt_bep20: usdtBep20DocSnap.exists() ? usdtBep20DocSnap.data() as QrCodeConfig : null,
+                usdt_trc20: usdtTrc20DocSnap.exists() ? usdtTrc20DocSnap.data() as QrCodeConfig : null,
             });
             
              // Fetch Suggested Amounts
@@ -219,7 +225,7 @@ export default function DashboardPage() {
             referenceNumber: paymentReference,
             status: 'pending',
             createdAt: serverTimestamp(),
-            method: rechargeMethod,
+            method: rechargeMethod.replace('_', ' '),
         };
         await addDoc(collection(db, 'paymentRequests'), paymentRequest);
         setLastConfirmedReference(paymentReference);
@@ -250,8 +256,24 @@ export default function DashboardPage() {
   }
   
   const renderPaymentScreen = (method: RechargeMethod) => {
-      const config = method === 'Nequi' ? qrConfigs.nequi : qrConfigs.usdt;
+      let config: QrCodeConfig | null = null;
+      let title = '';
       const finalUsdtAmount = parseFloat(usdtAmount);
+
+      switch (method) {
+        case 'Nequi':
+            config = qrConfigs.nequi;
+            title = 'Nequi';
+            break;
+        case 'USDT_BEP20':
+            config = qrConfigs.usdt_bep20;
+            title = 'USDT (BEP20)';
+            break;
+        case 'USDT_TRC20':
+            config = qrConfigs.usdt_trc20;
+            title = 'USDT (TRC20)';
+            break;
+      }
       
       if (!config) {
           return (
@@ -276,7 +298,7 @@ export default function DashboardPage() {
                  <>
                     <h3 className="text-xl font-semibold">Monto a Enviar: {finalUsdtAmount.toLocaleString('en-US', { style: 'currency', currency: 'USD' })}</h3>
                     <p className="text-muted-foreground -mt-4">(Recibirás en saldo: ${rechargeAmount?.toLocaleString('es-CO')})</p>
-                    <p className="text-muted-foreground">1. Envía el monto exacto en USDT a la siguiente billetera (Red BEP20).</p>
+                    <p className="text-muted-foreground">1. Envía el monto exacto en USDT a la siguiente billetera ({title}).</p>
                     <div className="font-mono text-xs p-2 bg-muted rounded-md break-all flex items-center justify-center gap-2">
                         {config.address}
                         <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleCopy(config.address)}>
@@ -288,16 +310,12 @@ export default function DashboardPage() {
 
 
             <div className="flex justify-center">
-                <Image src={config.url} alt={`Código QR de ${method}`} width={300} height={300} className="rounded-lg shadow-md" data-ai-hint="qr code"/>
+                <Image src={config.url} alt={`Código QR de ${title}`} width={300} height={300} className="rounded-lg shadow-md" data-ai-hint="qr code"/>
             </div>
             
             <div className="space-y-2 max-w-sm mx-auto">
                 <Label htmlFor="payment-reference">2. Ingresa el ID de la transacción o referencia</Label>
-                {method === 'Nequi' ? (
-                    <p className="text-xs text-muted-foreground pb-2">Escribe el número de confirmación o referencia del pago.</p>
-                ) : (
-                    <p className="text-xs text-muted-foreground pb-2">Escribe el número de confirmación o ID de la transacción (TxID).</p>
-                )}
+                 <p className="text-xs text-muted-foreground pb-2">Escribe el número de confirmación o ID de la transacción (TxID).</p>
                 <Input
                     id="payment-reference"
                     value={paymentReference}
@@ -307,7 +325,7 @@ export default function DashboardPage() {
                 />
             </div>
             <div className="flex gap-4 justify-center">
-                 <Button variant="outline" onClick={() => setRechargeStep('amount_selection')}>Cancelar</Button>
+                 <Button variant="outline" onClick={() => setRechargeStep(method.startsWith('USDT') ? 'usdt_network_selection' : 'amount_selection')}>Cancelar</Button>
                  <Button onClick={handlePaymentConfirmation} disabled={!paymentReference}>He realizado el pago</Button>
             </div>
         </div>
@@ -331,10 +349,24 @@ export default function DashboardPage() {
                         <Button variant="outline" className="h-20 text-lg" onClick={() => { setRechargeMethod('Nequi'); setRechargeStep('amount_selection'); }}>
                             Nequi
                         </Button>
-                        <Button variant="outline" className="h-20 text-lg" onClick={() => { setRechargeMethod('USDT'); setRechargeStep('amount_selection'); }}>
+                        <Button variant="outline" className="h-20 text-lg" onClick={() => { setRechargeStep('usdt_network_selection'); }}>
                             Billetera USDT
                         </Button>
                     </div>
+                </div>
+              )}
+              {rechargeStep === 'usdt_network_selection' && (
+                <div className="space-y-4">
+                    <h3 className="font-semibold text-center">Selecciona la red USDT</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <Button variant="outline" className="h-20 text-lg" onClick={() => { setRechargeMethod('USDT_BEP20'); setRechargeStep('amount_selection'); }}>
+                            BEP20
+                        </Button>
+                        <Button variant="outline" className="h-20 text-lg" onClick={() => { setRechargeMethod('USDT_TRC20'); setRechargeStep('amount_selection'); }}>
+                            TRC20
+                        </Button>
+                    </div>
+                    <Button variant="default" onClick={() => setRechargeStep('method_selection')}>Cambiar método</Button>
                 </div>
               )}
               {rechargeStep === 'amount_selection' && rechargeMethod === 'Nequi' && (
@@ -359,10 +391,10 @@ export default function DashboardPage() {
                     <Button variant="default" onClick={() => setRechargeStep('method_selection')}>Cambiar método</Button>
                 </div>
               )}
-               {rechargeStep === 'amount_selection' && rechargeMethod === 'USDT' && (
+               {rechargeStep === 'amount_selection' && rechargeMethod?.startsWith('USDT') && (
                     <div className="space-y-4 max-w-sm mx-auto">
                         <div className="space-y-2">
-                            <Label htmlFor="usdt-amount">Monto a recargar en USDT</Label>
+                            <Label htmlFor="usdt-amount">Monto a recargar en USDT ({rechargeMethod.split('_')[1]})</Label>
                              <Input 
                                 id="usdt-amount"
                                 type="number" 
@@ -378,7 +410,7 @@ export default function DashboardPage() {
                             )}
                         </div>
                          <Button onClick={handleUsdtAmountSelection} className="w-full h-12" disabled={!usdtAmount || parseFloat(usdtAmount) <= 0}>Continuar</Button>
-                        <Button variant="default" onClick={() => setRechargeStep('method_selection')}>Cambiar método</Button>
+                        <Button variant="default" onClick={() => setRechargeStep('usdt_network_selection')}>Cambiar red</Button>
                     </div>
                 )}
               {rechargeStep === 'payment' && rechargeMethod && (
