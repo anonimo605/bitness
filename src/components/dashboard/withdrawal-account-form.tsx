@@ -17,20 +17,21 @@ import { Save } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-const nequiSchema = z.object({
-  nequiAccount: z.string().length(10, "El número de Nequi debe tener 10 dígitos."),
-  fullName: z.string().min(3, "El nombre completo es requerido."),
-  idNumber: z.string().min(5, "El número de cédula es requerido."),
-});
 
-const usdtSchema = z.object({
-    usdtAddress: z.string().min(10, "La dirección de billetera USDT es requerida."),
+const formSchema = z.object({
+  nequiAccount: z.string().optional(),
+  fullName: z.string().optional(),
+  idNumber: z.string().optional(),
+  usdtAddress: z.string().optional(),
+}).refine(data => {
+    if (data.nequiAccount || data.fullName || data.idNumber) {
+        return !!data.nequiAccount && !!data.fullName && !!data.idNumber;
+    }
+    return true;
+}, {
+    message: "Si llenas un campo de Nequi, debes llenar todos los campos de Nequi.",
+    path: ['nequiAccount']
 });
-
-const formSchema = z.union([
-    nequiSchema.extend({ method: z.literal('nequi') }),
-    usdtSchema.extend({ method: z.literal('usdt') })
-]);
 
 
 const WithdrawalAccountForm = () => {
@@ -38,8 +39,8 @@ const WithdrawalAccountForm = () => {
     const { toast } = useToast();
     const [activeTab, setActiveTab] = useState("nequi");
 
-    const form = useForm({
-        resolver: zodResolver(activeTab === 'nequi' ? nequiSchema : usdtSchema),
+    const form = useForm<z.infer<typeof formSchema>>({
+        resolver: zodResolver(formSchema),
         defaultValues: {
             nequiAccount: "",
             fullName: "",
@@ -62,16 +63,11 @@ const WithdrawalAccountForm = () => {
         }
     }, [user, form]);
 
-    const onSubmit = async (values: any) => {
+    const onSubmit = async (values: z.infer<typeof formSchema>) => {
         if (!user) return;
         
         try {
-            const currentInfo = user.withdrawalInfo || {};
-            const dataToUpdate: WithdrawalInfo = {
-                ...currentInfo,
-                ...values,
-            };
-            await updateUser({ withdrawalInfo: dataToUpdate });
+            await updateUser({ withdrawalInfo: values });
             toast({ title: "¡Cuenta guardada!", description: "Tu información de retiro ha sido actualizada." });
         } catch(error) {
              toast({ variant: "destructive", title: "Error", description: "No se pudo guardar tu información." });
@@ -84,19 +80,19 @@ const WithdrawalAccountForm = () => {
             <CardHeader>
                 <CardTitle>Datos para Retiros</CardTitle>
                 <CardDescription>
-                    Ingresa y guarda la información de tu cuenta para poder solicitar retiros.
+                    Ingresa y guarda la información de tu cuenta para poder solicitar retiros. Puedes usar Nequi, una billetera USDT, o ambas.
                 </CardDescription>
             </CardHeader>
             <CardContent>
-                <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-                    <TabsList className="grid w-full grid-cols-2">
-                        <TabsTrigger value="nequi">Nequi</TabsTrigger>
-                        <TabsTrigger value="usdt">USDT</TabsTrigger>
-                    </TabsList>
-                    <TabsContent value="nequi">
-                        <Form {...form}>
-                            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 mt-4">
-                                <FormField control={form.control} name="nequiAccount" render={({ field }) => (
+                <Form {...form}>
+                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+                        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+                            <TabsList className="grid w-full grid-cols-2">
+                                <TabsTrigger value="nequi">Nequi</TabsTrigger>
+                                <TabsTrigger value="usdt">Billetera USDT</TabsTrigger>
+                            </TabsList>
+                            <TabsContent value="nequi" className="space-y-4 pt-4">
+                                 <FormField control={form.control} name="nequiAccount" render={({ field }) => (
                                     <FormItem><FormLabel>Número de Cuenta Nequi (Celular)</FormLabel><FormControl><Input type="tel" placeholder="3001234567" {...field} /></FormControl><FormMessage /></FormItem>
                                 )} />
                                 <FormField control={form.control} name="fullName" render={({ field }) => (
@@ -105,30 +101,24 @@ const WithdrawalAccountForm = () => {
                                 <FormField control={form.control} name="idNumber" render={({ field }) => (
                                     <FormItem><FormLabel>Número de Cédula del Titular</FormLabel><FormControl><Input placeholder="1234567890" {...field} /></FormControl><FormMessage /></FormItem>
                                 )} />
-                                
-                                <Button type="submit" className="w-full sm:w-auto" disabled={form.formState.isSubmitting || !user}>
-                                <Save className="mr-2 h-4 w-4" />
-                                {form.formState.isSubmitting ? "Guardando..." : "Guardar Información"}
-                                </Button>
-                            </form>
-                        </Form>
-                    </TabsContent>
-                    <TabsContent value="usdt">
-                        <Form {...form}>
-                             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 mt-4">
+                            </TabsContent>
+                             <TabsContent value="usdt" className="space-y-4 pt-4">
                                 <FormField control={form.control} name="usdtAddress" render={({ field }) => (
-                                    <FormItem><FormLabel>Dirección de Billetera USDT (Red TRC20)</FormLabel><FormControl><Input placeholder="T..." {...field} /></FormControl><FormMessage /></FormItem>
+                                    <FormItem><FormLabel>Dirección de Billetera USDT (Red BEP20)</FormLabel><FormControl><Input placeholder="T..." {...field} /></FormControl><FormMessage /></FormItem>
                                 )} />
-                                <Button type="submit" className="w-full sm:w-auto" disabled={form.formState.isSubmitting || !user}>
-                                <Save className="mr-2 h-4 w-4" />
-                                {form.formState.isSubmitting ? "Guardando..." : "Guardar Información"}
-                                </Button>
-                            </form>
-                        </Form>
-                    </TabsContent>
-                </Tabs>
+                            </TabsContent>
+                        </Tabs>
+                        
+                        <Button type="submit" className="w-full sm:w-auto" disabled={form.formState.isSubmitting || !user}>
+                        <Save className="mr-2 h-4 w-4" />
+                        {form.formState.isSubmitting ? "Guardando..." : "Guardar Información"}
+                        </Button>
+                    </form>
+                </Form>
             </CardContent>
         </Card>
     );
 };
 export default WithdrawalAccountForm;
+
+    
