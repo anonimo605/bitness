@@ -147,10 +147,8 @@ export interface RechargeSettings {
     suggestedAmounts: number[];
 }
     
-export interface NetworkSettings {
-    usdtNetwork: string;
-}
     
 
 
+    
     
