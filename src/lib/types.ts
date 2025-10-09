@@ -46,7 +46,7 @@ export interface PaymentRequest {
       adminId: string;
       adminPhone: string;
   };
-  method?: 'Nequi' | 'USDT';
+  method?: 'Nequi' | 'USDT BEP20' | 'USDT TRC20';
 }
 
 export interface QrCodeConfig {
@@ -140,7 +140,8 @@ export interface QrCodeUpdateLog {
         phoneNumber: string;
     };
     timestamp: Date;
-    method: 'Nequi' | 'USDT';
+    method: string; // 'Nequi', 'USDT BEP20', 'USDT TRC20'
+    address?: string;
 }
 
 export interface RechargeSettings {
