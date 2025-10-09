@@ -64,7 +64,7 @@ export interface WithdrawalRequest {
     userId: string;
     userPhone: string;
     amount: number;
-    method: 'Nequi' | 'USDT';
+    method: 'Nequi' | 'Billetera USDT';
     accountInfo: {
         nequiAccount?: string | null;
         fullName?: string | null;
@@ -147,5 +147,10 @@ export interface RechargeSettings {
     suggestedAmounts: number[];
 }
     
+export interface NetworkSettings {
+    usdtNetwork: string;
+}
+    
+
 
     
