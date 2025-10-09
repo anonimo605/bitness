@@ -19,6 +19,7 @@ import type { QrCodeUpdateLog, QrCodeConfig } from '@/lib/types';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import RechargeAmountsForm from '@/components/admin/recharge-amounts-form';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import NetworkSettingsForm from '@/components/admin/network-settings-form';
 
 
 const QR_CONFIG_NEQUI_DOC_ID = 'qrCode';
@@ -274,6 +275,7 @@ const QrUploadPage = () => {
                 </div>
                 
                 <RechargeAmountsForm />
+                <NetworkSettingsForm />
 
                 <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
                     <TabsList className="grid w-full grid-cols-2">
@@ -334,3 +336,5 @@ const QrUploadPage = () => {
 
 export default QrUploadPage;
 
+
+    
