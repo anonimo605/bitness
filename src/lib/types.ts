@@ -6,7 +6,8 @@ export interface WithdrawalInfo {
     nequiAccount?: string | null;
     fullName?: string | null;
     idNumber?: string | null;
-    usdtAddress?: string | null;
+    usdtAddressBep20?: string | null;
+    usdtAddressTrc20?: string | null;
 }
 
 export interface User {
@@ -64,12 +65,13 @@ export interface WithdrawalRequest {
     userId: string;
     userPhone: string;
     amount: number;
-    method: 'Nequi' | 'Billetera USDT';
+    method: 'Nequi' | 'USDT (BEP20)' | 'USDT (TRC20)';
     accountInfo: {
         nequiAccount?: string | null;
         fullName?: string | null;
         idNumber?: string | null;
-        usdtAddress?: string | null;
+        usdtAddressBep20?: string | null;
+        usdtAddressTrc20?: string | null;
     };
     status: 'pending' | 'approved' | 'rejected';
     requestedAt: Date;
