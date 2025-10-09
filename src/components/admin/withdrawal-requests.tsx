@@ -182,6 +182,42 @@ const WithdrawalRequests = () => {
         )
     }
 
+    const renderRecipientInfo = (req: WithdrawalRequest) => {
+        switch (req.method) {
+            case 'Nequi':
+                return (
+                    <>
+                        <div className="font-medium">{req.accountInfo.fullName}</div>
+                        <div className="text-sm text-muted-foreground">C.C. {req.accountInfo.idNumber}</div>
+                        <div className="text-sm text-muted-foreground font-mono flex items-center gap-2">
+                            Nequi: {req.accountInfo.nequiAccount}
+                            <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleCopy(req.accountInfo.nequiAccount)}><Copy className="h-3 w-3" /></Button>
+                        </div>
+                    </>
+                );
+            case 'USDT (BEP20)':
+                return (
+                    <>
+                        <div className="text-sm text-muted-foreground font-mono flex items-center gap-2 break-all">
+                           {req.accountInfo.usdtAddressBep20}
+                            <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleCopy(req.accountInfo.usdtAddressBep20)}><Copy className="h-3 w-3" /></Button>
+                        </div>
+                    </>
+                );
+             case 'USDT (TRC20)':
+                return (
+                    <>
+                        <div className="text-sm text-muted-foreground font-mono flex items-center gap-2 break-all">
+                           {req.accountInfo.usdtAddressTrc20}
+                            <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleCopy(req.accountInfo.usdtAddressTrc20)}><Copy className="h-3 w-3" /></Button>
+                        </div>
+                    </>
+                );
+            default:
+                return <div className="text-muted-foreground">Datos no disponibles</div>;
+        }
+    };
+
 
     return (
         <div className="space-y-6">
@@ -215,19 +251,8 @@ const WithdrawalRequests = () => {
                                                 <TableCell>{new Date(req.requestedAt).toLocaleString('es-CO')}</TableCell>
                                                 <TableCell>{req.userPhone}</TableCell>
                                                 <TableCell>
-                                                    {req.accountInfo ? (
-                                                        <>
-                                                            <Badge variant="outline" className='mb-2'>{req.method}</Badge>
-                                                            <div className="font-medium">{req.accountInfo.fullName}</div>
-                                                            <div className="text-sm text-muted-foreground">{req.method === 'Nequi' && `C.C. ${req.accountInfo.idNumber}`}</div>
-                                                            <div className="text-sm text-muted-foreground font-mono flex items-center gap-2">
-                                                                {req.method === 'Nequi' ? `Nequi: ${req.accountInfo.nequiAccount}` : <span className='break-all'>{req.accountInfo.usdtAddress}</span> }
-                                                                <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleCopy(req.method === 'Nequi' ? req.accountInfo.nequiAccount : req.accountInfo.usdtAddress)}><Copy className="h-3 w-3" /></Button>
-                                                            </div>
-                                                        </>
-                                                    ) : (
-                                                        <div className="text-muted-foreground">Datos no disponibles</div>
-                                                    )}
+                                                    <Badge variant="outline" className='mb-2'>{req.method}</Badge>
+                                                    {renderRecipientInfo(req)}
                                                 </TableCell>
                                                 <TableCell className="text-right">
                                                     <div className="font-semibold">{new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 }).format(req.amount)}</div>
@@ -290,15 +315,8 @@ const WithdrawalRequests = () => {
                                             <TableCell>{req.processedAt ? new Date(req.processedAt).toLocaleString('es-CO') : 'N/A'}</TableCell>
                                             <TableCell>{req.userPhone}</TableCell>
                                             <TableCell>
-                                                {req.accountInfo ? (
-                                                    <>
-                                                        <Badge variant="outline" className='mb-2'>{req.method}</Badge>
-                                                        <div className="font-medium">{req.accountInfo.fullName}</div>
-                                                        <div className="text-sm text-muted-foreground font-mono">{req.method === 'Nequi' ? `Nequi: ${req.accountInfo.nequiAccount}` : req.accountInfo.usdtAddress}</div>
-                                                    </>
-                                                ) : (
-                                                    <div className="text-muted-foreground">Datos no disponibles</div>
-                                                )}
+                                                <Badge variant="outline" className='mb-2'>{req.method}</Badge>
+                                                {renderRecipientInfo(req)}
                                             </TableCell>
                                             <TableCell className="font-semibold">
                                                 <div>{new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 }).format(req.amount)}</div>
