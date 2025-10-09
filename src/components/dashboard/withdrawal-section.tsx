@@ -61,7 +61,7 @@ const WithdrawalSection = () => {
             .number()
             .positive("El monto debe ser mayor que cero.")
             .min(settings.minWithdrawal, `El retiro mínimo es de ${new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 }).format(settings.minWithdrawal)}.`),
-        method: z.enum(['Nequi', 'USDT'], {
+        method: z.enum(['Nequi', 'Billetera USDT'], {
             required_error: "Debes seleccionar un método de retiro."
         }),
     });
@@ -88,6 +88,7 @@ const WithdrawalSection = () => {
 
     const isNequiConfigured = !!user?.withdrawalInfo?.nequiAccount && !!user?.withdrawalInfo?.fullName && !!user?.withdrawalInfo?.idNumber;
     const isUsdtConfigured = !!user?.withdrawalInfo?.usdtAddress;
+
     const isSelectedMethodConfigured = withdrawalMethod === 'Nequi' ? isNequiConfigured : isUsdtConfigured;
 
 
@@ -160,15 +161,16 @@ const WithdrawalSection = () => {
             return;
         }
 
-        if (values.method === 'Nequi' && (!user.withdrawalInfo.nequiAccount || !user.withdrawalInfo.fullName || !user.withdrawalInfo.idNumber)) {
+        if (values.method === 'Nequi' && !isNequiConfigured) {
              toast({ variant: "destructive", title: "Faltan datos de Nequi", description: "Completa tu información de Nequi para poder retirar." });
             return;
         }
         
-         if (values.method === 'USDT' && !user.withdrawalInfo.usdtAddress) {
+         if (values.method === 'Billetera USDT' && !isUsdtConfigured) {
              toast({ variant: "destructive", title: "Falta dirección USDT", description: "Añade tu dirección de billetera USDT para poder retirar." });
             return;
         }
+
 
         if (user.balance < values.amount) {
             toast({ variant: "destructive", title: "Saldo insuficiente." });
@@ -249,7 +251,7 @@ const WithdrawalSection = () => {
                 <CardDescription>Solicita un retiro de tu saldo. Se aplicará una comisión del {settings.withdrawalFeePercentage}% sobre el monto retirado.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
-                 {!user?.withdrawalInfo?.nequiAccount && !user?.withdrawalInfo?.usdtAddress ? (
+                 {(!user?.withdrawalInfo || (!isNequiConfigured && !isUsdtConfigured)) ? (
                     <Alert variant="destructive">
                         <AlertCircle className="h-4 w-4" />
                         <AlertTitle>Falta Información de Retiro</AlertTitle>
@@ -274,15 +276,15 @@ const WithdrawalSection = () => {
                             </div>
                         </CardHeader>
                         <CardContent className="space-y-4 text-sm">
-                           {user?.withdrawalInfo?.nequiAccount && (
+                           {isNequiConfigured && (
                                 <div>
                                     <p className="font-semibold text-primary">Nequi</p>
                                     <p className="font-mono">{user.withdrawalInfo.nequiAccount} - {user.withdrawalInfo.fullName}</p>
                                 </div>
                            )}
-                           {user?.withdrawalInfo?.usdtAddress && (
+                           {isUsdtConfigured && (
                                 <div>
-                                    <p className="font-semibold text-primary">Billetera USDT</p>
+                                    <p className="font-semibold text-primary">Billetera USDT (BEP20)</p>
                                     <p className="font-mono break-all">{user.withdrawalInfo.usdtAddress}</p>
                                 </div>
                            )}
@@ -334,30 +336,28 @@ const WithdrawalSection = () => {
                                 <FormItem className="space-y-3">
                                 <FormLabel>Método de Retiro</FormLabel>
                                 <FormControl>
-                                     <div className="grid grid-cols-2 gap-4">
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                         <Button 
                                             type="button"
                                             variant={field.value === 'Nequi' ? 'default' : 'outline'}
-                                            className="h-20 text-lg flex-col gap-1"
+                                            className="h-16 text-md flex-col gap-1"
                                             onClick={() => field.onChange('Nequi')}
                                             disabled={!isNequiConfigured}
                                         >
-                                            <Landmark />
                                             Nequi
                                         </Button>
                                         <Button
                                             type="button"
-                                            variant={field.value === 'USDT' ? 'default' : 'outline'}
-                                            className="h-20 text-lg flex-col gap-1"
-                                            onClick={() => field.onChange('USDT')}
+                                            variant={field.value === 'Billetera USDT' ? 'default' : 'outline'}
+                                            className="h-16 text-md flex-col gap-1"
+                                            onClick={() => field.onChange('Billetera USDT')}
                                             disabled={!isUsdtConfigured}
                                         >
-                                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-dollar-sign"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-                                            USDT
+                                            Billetera USDT
                                         </Button>
                                     </div>
                                 </FormControl>
-                                {!isSelectedMethodConfigured && (
+                                {!isSelectedMethodConfigured && withdrawalMethod && (
                                      <FormDescription className="text-destructive">
                                         No has configurado una cuenta para este método. 
                                         <Link href="/dashboard/cuenta-retiro" className="underline font-bold ml-1">Configurar ahora</Link>
@@ -381,7 +381,7 @@ const WithdrawalSection = () => {
                                 </FormControl>
                                 {amountValue > 0 && (
                                     <FormDescription>
-                                        USDT {(amountValue / COP_TO_USD_RATE).toLocaleString('en-US', { style: 'currency', currency: 'USD' })}
+                                        (USDT {(amountValue / COP_TO_USD_RATE).toLocaleString('en-US', { style: 'currency', currency: 'USD' })})
                                     </FormDescription>
                                 )}
                                 <FormMessage />
@@ -401,11 +401,11 @@ const WithdrawalSection = () => {
                                     {new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 }).format(amountToReceive)}
                                 </span>
                             </div>
-                            {withdrawalMethod === 'USDT' && (
+                            {withdrawalMethod === 'Billetera USDT' && (
                                  <div className="flex justify-between font-bold text-base">
                                     <span>Total a recibir (USDT):</span>
                                     <span className="text-primary">
-                                        ~{(amountToReceive / COP_TO_USD_RATE).toLocaleString('en-US', { style: 'currency', currency: 'USD' })}
+                                        (USDT {(amountToReceive / COP_TO_USD_RATE).toLocaleString('en-US', { style: 'currency', currency: 'USD' })})
                                     </span>
                                 </div>
                             )}
@@ -466,3 +466,5 @@ const WithdrawalSection = () => {
     );
 };
 export default WithdrawalSection;
+
+    
